@@ -8,6 +8,8 @@ export const FISHING_PIERS = [
   { id: 'park_koi', name: 'Neon Park Koi Bridge', zone: 'park_pond', tx: 55, ty: 16, castDx: 0, castDy: 1 },
   { id: 'north_pier', name: 'Harbor North Pier', zone: 'harbor', tx: 83, ty: 23, castDx: 1, castDy: 0 },
   { id: 'deep_pier', name: 'Deepwater Triton Pier', zone: 'deep_pier', tx: 83, ty: 37, castDx: 1, castDy: 0 },
+  { id: 'sunfall_cast', name: 'Sunfall Shores Cast', zone: 'harbor', tx: 80, ty: 95, castDx: 0, castDy: 1 },
+  { id: 'isle_pier', name: 'Isle of Tides South Pier', zone: 'deep_pier', tx: 70, ty: 102, castDx: 0, castDy: 1 },
 ]
 
 const RARITY_WEIGHT = {

@@ -456,6 +456,12 @@ export function buildCityWorldMesh(mapData) {
   for (const r of mergeTileRects(mapData, (t) => t === TILES.GRASS)) {
     pushBox(out, r.x + r.w * 0.5, 0.03, r.z + r.d * 0.5, r.w, 0.06, r.d, [0.04, 0.20, 0.11], 0, 0, 0.3, 1)
   }
+  for (const r of mergeTileRects(mapData, (t) => t === TILES.SAND)) {
+    pushBox(out, r.x + r.w * 0.5, 0.025, r.z + r.d * 0.5, r.w, 0.05, r.d, [0.78, 0.64, 0.38], 0, 0, 0.15, 1)
+  }
+  for (const r of mergeTileRects(mapData, (t) => t === TILES.JUNGLE)) {
+    pushBox(out, r.x + r.w * 0.5, 0.05, r.z + r.d * 0.5, r.w, 0.10, r.d, [0.03, 0.15, 0.06], 0, 0, 0.3, 1)
+  }
   for (const r of mergeTileRects(mapData, (t) => t === TILES.WATER)) {
     pushQuad(out, [r.x, -0.22, r.z + r.d], [r.x + r.w, -0.22, r.z + r.d], [r.x + r.w, -0.22, r.z], [r.x, -0.22, r.z], [0, 1, 0], [0.02, 0.16, 0.28], 0, 3.0, 0.4)
   }
@@ -494,6 +500,14 @@ export function buildCityWorldMesh(mapData) {
       } else if (t === TILES.GRASS) {
         if (seed > 0.87 && x > 1 && z > 1) {
           pushTree(out, cx, cz, 1.55 + seed * 1.45, seed, x >= 76 ? 'palm' : 'auto')
+        }
+      } else if (t === TILES.JUNGLE) {
+        if (seed > 0.5) {
+          pushTree(out, cx, cz, 2.3 + seed * 1.9, seed, 'auto')
+        }
+      } else if (t === TILES.SAND) {
+        if (seed > 0.93) {
+          pushTree(out, cx, cz, 2.4 + seed, seed, 'palm')
         }
       } else if (t === TILES.WATER) {
         if (x < 80 && seed > 0.52) {
@@ -555,7 +569,7 @@ export function buildCityWorldMesh(mapData) {
   }
 
   // 5. Harbor Seawall & Cranes along x = 83..85
-  pushBox(out, 83.8, 0.05, 36, 0.45, 0.55, 72, [0.14, 0.16, 0.24], 0, 0, 0.1, 61)
+  pushBox(out, 83.8, 0.05, 52, 0.45, 0.55, 104, [0.14, 0.16, 0.24], 0, 0, 0.1, 61)
   for (const cz of [14, 30, 46, 62]) {
     pushBox(out, 83.5, 4.5, cz, 0.35, 9.0, 0.35, [0.98, 0.45, 0.09], 0.05, 0, 0.4, 61)
     pushBox(out, 85.2, 8.8, cz, 3.8, 0.32, 0.32, [0.98, 0.45, 0.09], 0.1, 0, 0.4)
@@ -684,8 +698,10 @@ export function buildInstancedGrass(mapData) {
 
   for (let z = 0; z < H; z++) {
     for (let x = 0; x < W; x++) {
-      if (mapData[z][x] !== TILES.GRASS) continue
-      for (let i = 0; i < 6; i++) {
+      const groundTile = mapData[z][x]
+      if (groundTile !== TILES.GRASS && groundTile !== TILES.JUNGLE) continue
+      const bladeCount = groundTile === TILES.JUNGLE ? 10 : 6
+      for (let i = 0; i < bladeCount; i++) {
         const rx = hash2D(x * 13 + i, z * 7)
         const rz = hash2D(x * 5, z * 17 + i)
         const px = x + 0.1 + rx * 0.8

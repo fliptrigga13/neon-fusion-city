@@ -339,6 +339,8 @@ export default class UIScene extends Phaser.Scene {
           : t === TILES.WALL ? '#475569'
           : t === TILES.GRASS ? '#065f46'
           : t === TILES.WATER ? '#1d4ed8'
+          : t === TILES.SAND ? '#d9b36a'
+          : t === TILES.JUNGLE ? '#14532d'
           : t === TILES.BOSS_PAD ? '#ec4899'
           : '#0f172a'
         ctx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(sx), Math.ceil(sy))

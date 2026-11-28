@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────
-// WorldScene.js — 96x72 Cyberpunk Megacity Open World
+// WorldScene.js — 96x104 Cyberpunk Megacity + Southern Wilds Open World
 // GTA Vehicles, Traffic, Wanted Heat & NCPD Chases,
 // 6 Wild Districts, 5 Syndicate Bosses, Shops, Medi-Bays & Caches.
 // ─────────────────────────────────────────────
@@ -21,6 +21,7 @@ import { buildStaticBuildingColliders, resolveEntityCollisions } from '../system
 import { ActionCombatSystem, ARPG_SKILLS, initEnemyCombatStats } from '../systems/ActionCombatSystem.js'
 import GamepadManager, { GP } from '../systems/GamepadManager.js'
 import creaturesData from '../data/creatures.json' with { type: 'json' }
+import { applySouthernWilds, SOUTHERN_DISTRICTS, SOUTHERN_ROAMING } from '../systems/PlanetBiomes.js'
 
 function generateCityMap() {
   const map = Array.from({ length: MAP_HEIGHT }, () => Array(MAP_WIDTH).fill(TILES.WALK))
@@ -98,6 +99,9 @@ function generateCityMap() {
   fill(82, 36, 6, 3, TILES.PLAZA) // Mid Pier
   fill(82, 52, 6, 3, TILES.PLAZA) // Boss Nerissa Pier
 
+  // The Southern Wilds: jungle, shores, the sea, and the Isle of Tides
+  applySouthernWilds(fill)
+
   // 5 Boss Arenas (BOSS_PAD)
   map[28][39] = TILES.BOSS_PAD // Boss 1 Voltara (Cyber-Industrial border)
   map[45][6]  = TILES.BOSS_PAD // Boss 2 Kaelen (Rust Alleys)
@@ -115,6 +119,7 @@ const DISTRICTS = [
   { name: 'Synth Waterfront', x: 62, y: 0,  w: 34, h: 72, pool: [5, 11, 6, 1],   minLv: 9,  maxLv: 14 },
   { name: 'Cyber-Industrial', x: 28, y: 0,  w: 34, h: 38, pool: [6, 8, 12, 13, 14], minLv: 12, maxLv: 18 },
   { name: 'Apex Spire',       x: 28, y: 38, w: 34, h: 34, pool: [13, 14, 15, 16],   minLv: 16, maxLv: 23 },
+  ...SOUTHERN_DISTRICTS,
 ]
 
 const BOSSES = [
@@ -619,6 +624,8 @@ export default class WorldScene extends Phaser.Scene {
       { tx: 14, ty: 13, tex: 'npc_prof', name: 'Prof. Nexus', text: 'Welcome to Neon Fusion City! Press [E] to enter parked cars, walk up to roaming wild creatures to catch them, or hit [F] for the Fusion Lab!' },
       { tx: 17, ty: 18, tex: 'npc_hacker', name: 'Hacker Zero', text: 'DNA Fusion combines Head ATK + Body DEF/HP with a +15% stat multiplier AND unlocks exclusive Fusion Synergy moves! Try [F] right now.' },
       { tx: 49, ty: 16, tex: 'npc_ranger', name: 'Ranger Ada', text: 'Syndicate Bosses stand on glowing pink arena pads across the 5 districts. Beat all 5 to earn the Apex Crown!' },
+      { tx: 45, ty: 74, tex: 'npc_ranger', name: 'Warden Ila', text: 'South of the city the planet breathes. The Verdant Wilds are not empty, they are occupied. Walk soft, watch first, hide in the canopy shade, and the jungle will show you its citizens.' },
+      { tx: 67, ty: 98, tex: 'npc_ranger', name: 'Keeper Sol', text: 'You crossed the causeway. The Isle of Tides keeps the oldest creatures on this planet. Study them. Earn their trust. Nothing here needs conquering.' },
     ]
     const has3D = CyberRenderer3D.isReady()
     for (const n of npcs) {
@@ -1056,6 +1063,7 @@ export default class WorldScene extends Phaser.Scene {
       [4, 14, 6], [6, 20, 7], [28, 42, 9], [34, 46, 11],
       [64, 42, 12], [72, 46, 13], [80, 28, 14], [81, 42, 15],
       [15, 58, 16], [66, 14, 4],
+      ...SOUTHERN_ROAMING,
     ]
     for (let i = 0; i < spots.length; i++) {
       const [tx, ty, spId] = spots[i]

@@ -36,7 +36,7 @@ function px(ctx, x, y, w, h, color) {
 
 function drawTileset(scene) {
   const S = TILE_SIZE // 32
-  makeCanvas(scene, 'city_tileset', S * 8, S, (ctx) => {
+  makeCanvas(scene, 'city_tileset', S * 10, S, (ctx) => {
     // 0: ROAD
     px(ctx, 0, 0, S, S, '#131322')
     px(ctx, 0, 0, S, 2, 'rgba(139,92,246,0.35)')
@@ -99,6 +99,28 @@ function drawTileset(scene) {
     px(ctx, ox + 4, 4, S - 8, S - 8, '#EC4899')
     px(ctx, ox + 7, 7, S - 14, S - 14, '#1b0b22')
     px(ctx, ox + 12, 12, 8, 8, '#FACC15')
+
+    // 8: SAND (sun-warmed shore with shell sparkle)
+    ox = S * 8
+    px(ctx, ox, 0, S, S, '#c9a86a')
+    px(ctx, ox + 3, 5, 3, 2, '#e6cc8f')
+    px(ctx, ox + 14, 11, 4, 2, '#b8935a')
+    px(ctx, ox + 24, 6, 2, 2, '#f4e3bb')
+    px(ctx, ox + 8, 21, 4, 2, '#e6cc8f')
+    px(ctx, ox + 20, 25, 3, 2, '#f4e3bb')
+    px(ctx, ox + 27, 18, 2, 2, '#b8935a')
+
+    // 9: JUNGLE (deep canopy floor, layered fronds, one glow bloom)
+    ox = S * 9
+    px(ctx, ox, 0, S, S, '#062e16')
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        px(ctx, ox + c * 8 + 1, r * 8 + 1, 6, 3, '#0d5c2a')
+        px(ctx, ox + c * 8 + 3, r * 8 + 5, 2, 3, '#16a34a')
+      }
+    }
+    px(ctx, ox + 13, 13, 3, 3, '#f0abfc')
+    px(ctx, ox + 24, 22, 2, 2, '#67e8f9')
   })
 }
 

@@ -313,7 +313,7 @@ test('AtmosphereSystem: 24h Day-Sunset-Night-Dawn sky shift, 6 weather states, p
 
 test('FishingSystem & fish.json: 12 species, pier detection, bite->reel->catch state machine', () => {
   assert.equal(FISH_SPECIES.length, 12)
-  assert.equal(FISHING_PIERS.length, 4)
+  assert.equal(FISHING_PIERS.length, 6)
   for (const f of FISH_SPECIES) {
     assert.ok(f.id && f.name && f.rarity && f.credits > 0)
     assert.ok(f.zones.length >= 1 && f.maxWeight > f.minWeight)
@@ -361,9 +361,9 @@ test('FishingSystem & fish.json: 12 species, pier detection, bite->reel->catch s
   assert.equal(fs.exportLog().totalCaught, 1)
 })
 
-test('ActivitySystem: 8-Gate Street Race, 8 Flora Nodes foraging, Scanner & 4 Contracts', () => {
+test('ActivitySystem: 8-Gate Street Race, 12 Flora Nodes foraging, Scanner & 4 Contracts', () => {
   assert.equal(RACE_CHECKPOINTS.length, 8)
-  assert.equal(FLORA_NODES.length, 8)
+  assert.equal(FLORA_NODES.length, 12)
 
   const act = new ActivitySystem()
   assert.equal(act.getContracts().length, 4)
@@ -608,4 +608,53 @@ test('GamepadManager: deadzone filtering, edge-triggered buttons, analog trigger
 
   assert.equal(gm.rumble(80, 0.3, 0.5, [mockPad]), true)
   assert.equal(rumbleCalled, true)
+})
+
+// ── Planet expansion: the Southern Wilds ──
+import { MAP_WIDTH, MAP_HEIGHT } from '../src/config.js'
+import { applySouthernWilds, SOUTHERN_DISTRICTS, SOUTHERN_ROAMING } from '../src/systems/PlanetBiomes.js'
+
+function buildSouthernMap() {
+  const map = Array.from({ length: MAP_HEIGHT }, () => Array(MAP_WIDTH).fill(TILES.WALK))
+  const fill = (x, y, w, h, tile) => {
+    for (let r = Math.max(0, y); r < Math.min(y + h, MAP_HEIGHT); r++) {
+      for (let c = Math.max(0, x); c < Math.min(x + w, MAP_WIDTH); c++) map[r][c] = tile
+    }
+  }
+  applySouthernWilds(fill)
+  return map
+}
+
+test('planet expansion: the map grows south and the wilds are painted', () => {
+  assert.equal(MAP_HEIGHT, 104)
+  const map = buildSouthernMap()
+  const at = (x, y) => map[y][x]
+  assert.equal(at(2, 74), TILES.JUNGLE)   // deep in the Verdant Wilds
+  assert.equal(at(6, 78), TILES.GRASS)    // a clearing where the light gets in
+  assert.equal(at(19, 80), TILES.WATER)   // the river runs through it
+  assert.equal(at(19, 87), TILES.PLAZA)   // the Shore Road bridges the river
+  assert.equal(at(50, 92), TILES.SAND)    // Sunfall Shores
+  assert.equal(at(43, 90), TILES.ROAD)    // the Southlight Road reaches the sand
+  assert.equal(at(10, 100), TILES.WATER)  // the Southern Sea
+  assert.equal(at(59, 97), TILES.SAND)    // the island's sand ring
+  assert.equal(at(62, 100), TILES.GRASS)  // the island's green heart
+  assert.equal(at(65, 100), TILES.JUNGLE) // the island grove
+  assert.equal(at(67, 96), TILES.PLAZA)   // the causeway stone over the sea
+})
+
+test('planet expansion: districts and roaming spots are valid', () => {
+  const ids = new Set(creaturesData.map(c => c.id))
+  assert.equal(SOUTHERN_DISTRICTS.length, 3)
+  for (const d of SOUTHERN_DISTRICTS) {
+    assert.ok(d.x >= 0 && d.y >= 72 && d.x + d.w <= MAP_WIDTH && d.y + d.h <= MAP_HEIGHT, d.name)
+    assert.ok(d.minLv < d.maxLv, d.name)
+    for (const id of d.pool) assert.ok(ids.has(id), `${d.name} pool species ${id}`)
+  }
+  const map = buildSouthernMap()
+  assert.equal(SOUTHERN_ROAMING.length, 10)
+  for (const [tx, ty, spId] of SOUTHERN_ROAMING) {
+    assert.ok(ids.has(spId), `roaming species ${spId}`)
+    const t = map[ty][tx]
+    assert.ok(t !== TILES.WATER && t !== TILES.WALL, `roaming spot ${tx},${ty} stands on tile ${t}`)
+  }
 })

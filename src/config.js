@@ -5,9 +5,9 @@
 /** Size of each map tile in pixels */
 export const TILE_SIZE = 32
 
-/** Map dimensions in tiles (96x72 megacity) */
+/** Map dimensions in tiles (96x104: the city plus the southern wilds) */
 export const MAP_WIDTH = 96
-export const MAP_HEIGHT = 72
+export const MAP_HEIGHT = 104
 
 /** Player walk & sprint speeds in pixels / second */
 export const PLAYER_SPEED = 175
@@ -20,7 +20,7 @@ export const ENCOUNTER_RATE = 0.085
 export const GAME_WIDTH = 960
 export const GAME_HEIGHT = 640
 
-/** Tile IDs matching the 8-tile city_tileset strip */
+/** Tile IDs matching the 10-tile city_tileset strip */
 export const TILES = {
   ROAD: 0,
   WALK: 1,
@@ -30,6 +30,8 @@ export const TILES = {
   PLAZA: 5,
   CROSSWALK: 6,
   BOSS_PAD: 7,
+  SAND: 8,
+  JUNGLE: 9,
 }
 
 /** Starter species IDs */

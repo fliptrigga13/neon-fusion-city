@@ -20,6 +20,10 @@ export const FLORA_NODES = [
   { id: 'flora_willow_2', name: 'Park Canopy Orchid', tx: 57, ty: 12, color: '#38bdf8', item: 'Sky Orchid', credits: 190 },
   { id: 'flora_palm_1', name: 'Harbor Salt-Palm Frond', tx: 81, ty: 19, color: '#34d399', item: 'Tidal Sap', credits: 180 },
   { id: 'flora_palm_2', name: 'Triton Reef Anemone', tx: 81, ty: 40, color: '#a855f7', item: 'Reef Catalyst', credits: 220 },
+  { id: 'flora_jungle_1', name: 'Canopy Heart Orchid', tx: 8, ty: 79, color: '#a3e635', item: 'Jungle Nectar', credits: 210 },
+  { id: 'flora_jungle_2', name: 'Riverlight Fern', tx: 22, ty: 84, color: '#34d399', item: 'Jungle Nectar', credits: 195 },
+  { id: 'flora_beach_1', name: 'Sunpetal Bloom', tx: 55, ty: 90, color: '#fbbf24', item: 'Sunpetal', credits: 180 },
+  { id: 'flora_isle_1', name: 'Tide Pearl Kelp', tx: 62, ty: 101, color: '#7dd3fc', item: 'Tide Pearl', credits: 240 }
 ]
 
 const CONTRACT_TEMPLATES = [

@@ -64,13 +64,26 @@ export default class UIScene extends Phaser.Scene {
     // ── Single-Row Compact Glass Action Dock (y = 78) ──
     let dockX = 14
     const mkPill = (label, col, cb) => {
-      const btn = this.add.text(dockX, 78, label, {
+      const myX = dockX
+      const btn = this.add.text(myX, 78, label, {
         fontFamily: UI_FONT, fontSize: '9.5px', fontStyle: 'bold', color: col, backgroundColor: '#060918b8', padding: { x: 5, y: 3 },
       }).setInteractive({ useHandCursor: true })
+      // crystalwizard's layering (2026-11-27): city background, then a
+      // semi-transparent white block, then the button a bit smaller than
+      // the block, so the buttons stop fading into the busy city.
+      const plate = this.add.rectangle(myX + btn.width / 2, 78 + btn.height / 2, btn.width + 10, btn.height + 8, 0xffffff, 0.55)
+      this.children.moveBelow(plate, btn)
+      const origSetText = btn.setText.bind(btn)
+      btn.setText = (t) => {
+        const r = origSetText(t)
+        plate.setSize(btn.width + 10, btn.height + 8)
+        plate.setPosition(myX + btn.width / 2, 78 + btn.height / 2)
+        return r
+      }
       btn.on('pointerover', () => btn.setBackgroundColor('#16203ad8'))
       btn.on('pointerout', () => btn.setBackgroundColor('#060918b8'))
       btn.on('pointerdown', cb)
-      dockX += Math.ceil(btn.width) + 4
+      dockX += Math.ceil(btn.width) + 14
       return btn
     }
 

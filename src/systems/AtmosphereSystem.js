@@ -13,12 +13,12 @@ export const WEATHER_TYPES = [
 ]
 
 const WEATHER_PRESETS = {
-  'Clear':         { cloudCover: 0.14, rainIntensity: 0.0,  fogDensity: 0.0038, windStrength: 0.22 },
-  'Partly Cloudy': { cloudCover: 0.42, rainIntensity: 0.0,  fogDensity: 0.0046, windStrength: 0.35 },
-  'Overcast':      { cloudCover: 0.78, rainIntensity: 0.0,  fogDensity: 0.0072, windStrength: 0.48 },
-  'Light Rain':    { cloudCover: 0.88, rainIntensity: 0.45, fogDensity: 0.0095, windStrength: 0.62 },
-  'Thunderstorm':  { cloudCover: 1.00, rainIntensity: 1.00, fogDensity: 0.0120, windStrength: 1.00 },
-  'Morning Fog':   { cloudCover: 0.55, rainIntensity: 0.0,  fogDensity: 0.0190, windStrength: 0.18 },
+  'Clear':         { cloudCover: 0.14, rainIntensity: 0.0,  fogDensity: 0.0075, windStrength: 0.22 },
+  'Partly Cloudy': { cloudCover: 0.42, rainIntensity: 0.0,  fogDensity: 0.0090, windStrength: 0.35 },
+  'Overcast':      { cloudCover: 0.78, rainIntensity: 0.0,  fogDensity: 0.0120, windStrength: 0.48 },
+  'Light Rain':    { cloudCover: 0.88, rainIntensity: 0.45, fogDensity: 0.0145, windStrength: 0.62 },
+  'Thunderstorm':  { cloudCover: 1.00, rainIntensity: 1.00, fogDensity: 0.0170, windStrength: 1.00 },
+  'Morning Fog':   { cloudCover: 0.55, rainIntensity: 0.0,  fogDensity: 0.0240, windStrength: 0.18 },
 }
 
 function clamp(v, lo, hi) {

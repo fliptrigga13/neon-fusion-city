@@ -114,6 +114,29 @@ export default class UIScene extends Phaser.Scene {
       this._openHowTo()
     })
 
+    // ── Left-Edge MANUAL Tab ──
+    // crystalwizard's direction (2026-11-27): the game manual lives in a
+    // drop-down menu on the left, like her Butter Cat page. This slim tab
+    // is always on the left edge; clicking it drops the manual panel down
+    // the left side. It wears the same white-block layering as the dock.
+    const manualTabBtn = this.add.text(19, H / 2, 'M\nA\nN\nU\nA\nL', {
+      fontFamily: UI_FONT, fontSize: '10px', fontStyle: 'bold', color: '#facc15',
+      backgroundColor: '#060918b8', padding: { x: 4, y: 6 }, align: 'center', lineSpacing: 3,
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true })
+    const manualTabPlate = this.add.rectangle(19, H / 2, manualTabBtn.width + 10, manualTabBtn.height + 10, 0xffffff, 0.55)
+    this.children.moveBelow(manualTabPlate, manualTabBtn)
+    manualTabBtn.on('pointerover', () => manualTabBtn.setBackgroundColor('#16203ad8'))
+    manualTabBtn.on('pointerout', () => manualTabBtn.setBackgroundColor('#060918b8'))
+    manualTabBtn.on('pointerdown', () => {
+      if (this._activeModal === 'howto') {
+        this._closeModal()
+      } else {
+        this.worldScene.modalOpen = true
+        this._openHowTo()
+      }
+    })
+    this.manualTab = manualTabBtn
+
     // ── Top-Right Live Radar Minimap (168x126) ──
     const mmX = W - 184
     const mmY = 14
@@ -678,6 +701,14 @@ export default class UIScene extends Phaser.Scene {
   }
 
   _destroyModalNodes() {
+    if (this._howtoWheelHandler) {
+      this.input.off('wheel', this._howtoWheelHandler)
+      this._howtoWheelHandler = null
+    }
+    if (this._howtoContent) {
+      this._howtoContent.clearMask(true)
+      this._howtoContent = null
+    }
     this.modalNodes.forEach(n => n.destroy())
     this.modalNodes = []
     this._activeModal = null
@@ -788,40 +819,77 @@ export default class UIScene extends Phaser.Scene {
     const W = GAME_WIDTH
     const H = GAME_HEIGHT
 
-    const bg = this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.84).setInteractive()
-    const card = this.add.rectangle(W / 2, H / 2, 840, 530, 0x101226, 0.98).setStrokeStyle(2, 0xFACC15, 0.85)
-    const title = this.add.text(W / 2 - 390, H / 2 - 248, 'HOW TO DO THINGS IN NEO-VERIDIA', {
-      fontFamily: 'monospace', fontSize: '16px', fontStyle: 'bold', color: '#FACC15',
+    // Left drop-down panel (crystalwizard's layout): the manual drops
+    // down the left side in ONE scrollable column — mission first, then
+    // the controls, then the deeper sections. The rest of the city only
+    // dims a little; the panel itself is solid so it stays readable.
+    const PANEL_W = 348
+    const TOP = 108 // below the status card and the dock row
+    const BOTTOM = H - 14
+    const PAD = 16
+    const VIEW_TOP = TOP + 66 // below the panel header
+    const VIEW_BOT = BOTTOM - 36 // above the panel footer
+    const viewH = VIEW_BOT - VIEW_TOP
+
+    const bg = this.add.rectangle(PANEL_W + (W - PANEL_W) / 2, H / 2, W - PANEL_W, H, 0x05060c, 0.45).setInteractive()
+    bg.on('pointerdown', () => this._closeModal())
+    const card = this.add.rectangle(PANEL_W / 2, (TOP + BOTTOM) / 2, PANEL_W, BOTTOM - TOP, 0x101226, 0.98).setStrokeStyle(2, 0xFACC15, 0.85)
+    const title = this.add.text(PAD, TOP + 12, 'HOW TO DO THINGS IN NEO-VERIDIA', {
+      fontFamily: 'monospace', fontSize: '13px', fontStyle: 'bold', color: '#FACC15',
     })
-    const sub = this.add.text(W / 2 - 390, H / 2 - 224, 'No forced tour. Open this whenever you want, close it when you are done.', {
-      fontFamily: 'monospace', fontSize: '11px', color: '#94A3B8',
+    const sub = this.add.text(PAD, TOP + 34, 'No forced tour. Open this whenever you want, close it when you are done.', {
+      fontFamily: 'monospace', fontSize: '10px', color: '#94A3B8', wordWrap: { width: PANEL_W - PAD * 2 },
     })
-    const closeBtn = this.add.text(W / 2, H / 2 + 236, '[ESC] CLOSE', {
-      fontFamily: 'monospace', fontSize: '13px', backgroundColor: '#1e293b', color: '#ffffff', padding: { x: 14, y: 6 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true })
-    closeBtn.on('pointerdown', () => this._closeModal())
+    const closeX = this.add.text(PANEL_W - PAD, TOP + 10, '✕', {
+      fontFamily: 'monospace', fontSize: '14px', fontStyle: 'bold', color: '#FACC15',
+    }).setOrigin(1, 0).setInteractive({ useHandCursor: true })
+    closeX.on('pointerdown', () => this._closeModal())
+    const foot = this.add.text(PAD, BOTTOM - 27, '[ESC] CLOSE · SCROLL: MOUSE WHEEL', {
+      fontFamily: 'monospace', fontSize: '10px', fontStyle: 'bold', color: '#94A3B8',
+    })
     this._modalEscHandler = () => this._closeModal()
     this.input.keyboard.on('keydown-ESC', this._modalEscHandler)
-    this.modalNodes.push(bg, card, title, sub, closeBtn)
+    this.modalNodes.push(bg, card, title, sub, closeX, foot)
 
-    const colX = [W / 2 - 390, W / 2 + 14]
-    const colW = 376
-    const half = Math.ceil(HOWTO_SECTIONS.length / 2)
-    const cols = [HOWTO_SECTIONS.slice(0, half), HOWTO_SECTIONS.slice(half)]
-    cols.forEach((sections, ci) => {
-      let y = H / 2 - 196
-      sections.forEach((sec) => {
-        const t = this.add.text(colX[ci], y, sec.title.toUpperCase(), {
-          fontFamily: 'monospace', fontSize: '11.5px', fontStyle: 'bold', color: '#FACC15',
-        })
-        const b = this.add.text(colX[ci], y + 15, sec.lines.join('\n'), {
-          fontFamily: 'monospace', fontSize: '10.5px', color: '#CBD5E1',
-          wordWrap: { width: colW }, lineSpacing: 3,
-        })
-        this.modalNodes.push(t, b)
-        y += 15 + b.height + 9
+    // The sections, stacked in one column inside a clipped container.
+    const content = this.add.container(0, 0)
+    const maskGfx = this.add.graphics()
+    maskGfx.fillRect(2, VIEW_TOP, PANEL_W - 4, viewH)
+    content.setMask(maskGfx.createGeometryMask())
+    this._howtoContent = content
+    this.modalNodes.push(content)
+
+    let y = 0
+    HOWTO_SECTIONS.forEach((sec) => {
+      const t = this.add.text(PAD, VIEW_TOP + y, sec.title.toUpperCase(), {
+        fontFamily: 'monospace', fontSize: '11.5px', fontStyle: 'bold', color: '#FACC15',
       })
+      const b = this.add.text(PAD, VIEW_TOP + y + 16, sec.lines.join('\n'), {
+        fontFamily: 'monospace', fontSize: '10.5px', color: '#CBD5E1',
+        wordWrap: { width: PANEL_W - PAD * 2 - 8 }, lineSpacing: 3,
+      })
+      content.add([t, b])
+      y += 16 + b.height + 12
     })
+    const contentH = y
+    const maxScroll = Math.max(0, contentH - viewH)
+
+    // Slim scrollbar on the panel's right edge.
+    const track = this.add.rectangle(PANEL_W - 7, VIEW_TOP, 4, viewH, 0x1e293b, 0.9).setOrigin(0.5, 0)
+    const thumbH = maxScroll > 0 ? Math.max(26, (viewH / contentH) * viewH) : viewH
+    const thumb = this.add.rectangle(PANEL_W - 7, VIEW_TOP, 4, thumbH, 0xFACC15, 0.75).setOrigin(0.5, 0)
+    this.modalNodes.push(track, thumb)
+
+    this._howtoScroll = 0
+    const applyScroll = () => {
+      content.y = -this._howtoScroll
+      if (maxScroll > 0) thumb.y = VIEW_TOP + (viewH - thumbH) * (this._howtoScroll / maxScroll)
+    }
+    this._howtoWheelHandler = (_ptr, _go, _dx, dy) => {
+      this._howtoScroll = Phaser.Math.Clamp(this._howtoScroll + (dy > 0 ? 52 : -52), 0, maxScroll)
+      applyScroll()
+    }
+    this.input.on('wheel', this._howtoWheelHandler)
   }
 
   _openJournal(tab = this.journalTab) {

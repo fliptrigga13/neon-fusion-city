@@ -335,7 +335,7 @@ export default class WorldScene extends Phaser.Scene {
         this.toggleArpgLock()
         return
       }
-      const inPlayfield = ptr.y > 106 && ptr.y < GAME_HEIGHT - 86 && !(ptr.x > GAME_WIDTH - 196 && ptr.y < 224)
+      const inPlayfield = ptr.x > 40 && ptr.y > 106 && ptr.y < GAME_HEIGHT - 86 && !(ptr.x > GAME_WIDTH - 196 && ptr.y < 224)
       if (ptr.leftButtonDown?.() && inPlayfield) {
         this.performArpgSlash()
       }

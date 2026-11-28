@@ -676,3 +676,47 @@ test('HowTo guide: sections are complete and name the real bindings', () => {
     assert.ok(all.includes(token), `guide mentions ${token}`)
   }
 })
+
+test('HowTo guide: mission first, then key-first controls naming real keys', () => {
+  // crystalwizard's manual order: mission, controls, then the deep sections.
+  assert.equal(HOWTO_SECTIONS.length, 15, 'guide now has 15 sections')
+  assert.equal(HOWTO_SECTIONS[0].id, 'mission', 'first section is the mission')
+  assert.equal(HOWTO_SECTIONS[0].title, 'The mission')
+  assert.ok(HOWTO_SECTIONS[0].lines.length >= 1 && HOWTO_SECTIONS[0].lines.length <= 4, 'mission stays short')
+  const missionText = HOWTO_SECTIONS[0].lines.join(' ')
+  for (const word of ['Neo-Veridia', 'creatures', 'fuse', 'quests', 'fish']) {
+    assert.ok(missionText.includes(word), `mission mentions ${word}`)
+  }
+  assert.equal(HOWTO_SECTIONS[1].id, 'controls', 'second section is the controls')
+  assert.equal(HOWTO_SECTIONS[1].title, 'Controls')
+  assert.equal(HOWTO_SECTIONS[2].id, 'move', 'the original sections follow in order')
+
+  // Every controls line is a one-liner that names a real key, and the full
+  // set covers every binding the game actually reads (WorldScene/Player).
+  const KEY_TOKENS = ['WASD', 'Arrow Keys', 'Space', 'Click', 'Tab', 'Right-click', '1-4', 'Shift', 'E', 'H', 'G', 'F', 'C', 'J', 'X', 'T', 'B', 'K', 'M', 'V', 'Esc']
+  const expected = [
+    'Move: WASD or Arrow Keys',
+    'Talk / get in a car: E',
+    'Slash: Space or Click',
+    'Lock on: Tab or Right-click',
+    'Skills: 1-4',
+    'Dodge: Shift',
+    'Heal potion: H',
+    'Fish at a pier: G',
+    'Fusion Lab: F',
+    'Creature Dex: C',
+    'Journal: J',
+    'Scanner: X',
+    'Skip time (+3 hours): T',
+    'Weather: B',
+    'Save: K',
+    'Sound on/off: M',
+    'Camera view: V',
+    'Close menus: Esc',
+  ]
+  assert.deepEqual(HOWTO_SECTIONS[1].lines, expected, 'controls lines are exactly the verified bindings')
+  for (const line of HOWTO_SECTIONS[1].lines) {
+    assert.ok(!line.includes('\n'), 'controls lines are one-liners')
+    assert.ok(KEY_TOKENS.some((k) => line.includes(k)), `controls line names a real key: ${line}`)
+  }
+})

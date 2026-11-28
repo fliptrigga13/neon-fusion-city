@@ -1,11 +1,48 @@
 // ─────────────────────────────────────────────
 // HowToGuide.js — the optional "How to do" menu content.
 // Pure data, no Phaser: crystalwizard asked for a how-to menu she can
-// open when she wants one — never a forced tutorial. UIScene renders it.
-// Every key named here is a real binding (WorldScene / UIScene / dock).
+// open when she wants one — never a forced tutorial. UIScene renders it
+// in a drop-down panel on the left, modeled on her Butter Cat manual:
+// the mission first, then the controls as key-first one-liners, then
+// the deeper sections. Every key named here is a real binding
+// (WorldScene / UIScene / dock), verified against the input code.
 // ─────────────────────────────────────────────
 
 export const HOWTO_SECTIONS = [
+  {
+    id: 'mission',
+    title: 'The mission',
+    lines: [
+      'Explore Neo-Veridia, a fusion city of neon streets,',
+      'jungle wilds, and southern shores.',
+      'Meet wild creatures, battle and capture them, fuse',
+      'new forms, take quests, and fish the southern sea.',
+    ],
+  },
+  {
+    id: 'controls',
+    title: 'Controls',
+    lines: [
+      'Move: WASD or Arrow Keys',
+      'Talk / get in a car: E',
+      'Slash: Space or Click',
+      'Lock on: Tab or Right-click',
+      'Skills: 1-4',
+      'Dodge: Shift',
+      'Heal potion: H',
+      'Fish at a pier: G',
+      'Fusion Lab: F',
+      'Creature Dex: C',
+      'Journal: J',
+      'Scanner: X',
+      'Skip time (+3 hours): T',
+      'Weather: B',
+      'Save: K',
+      'Sound on/off: M',
+      'Camera view: V',
+      'Close menus: Esc',
+    ],
+  },
   {
     id: 'move',
     title: 'Getting around',

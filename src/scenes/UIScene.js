@@ -740,7 +740,15 @@ export default class UIScene extends Phaser.Scene {
     }
     if (this._howtoContent) {
       this._howtoContent.clearMask(true)
+      if (this._howtoMaskFilter && this._howtoContent.filters) {
+        this._howtoContent.filters.external.remove(this._howtoMaskFilter, true)
+      }
+      this._howtoMaskFilter = null
       this._howtoContent = null
+    }
+    if (this._howtoMaskGfx) {
+      this._howtoMaskGfx.destroy()
+      this._howtoMaskGfx = null
     }
     this.modalNodes.forEach(n => n.destroy())
     this.modalNodes = []
@@ -861,7 +869,8 @@ export default class UIScene extends Phaser.Scene {
     const BOTTOM = H - 14
     const PAD = 16
     const VIEW_TOP = TOP + 66 // below the panel header
-    const VIEW_BOT = BOTTOM - 36 // above the panel footer
+    const FOOTER_H = 36 // reserved footer strip: body text never enters it
+    const VIEW_BOT = BOTTOM - FOOTER_H // the scroll viewport ends where the strip begins
     const viewH = VIEW_BOT - VIEW_TOP
 
     const bg = this.add.rectangle(PANEL_W + (W - PANEL_W) / 2, H / 2, W - PANEL_W, H, 0x05060c, 0.45).setInteractive()
@@ -877,18 +886,30 @@ export default class UIScene extends Phaser.Scene {
       fontFamily: 'monospace', fontSize: '14px', fontStyle: 'bold', color: '#FACC15',
     }).setOrigin(1, 0).setInteractive({ useHandCursor: true })
     closeX.on('pointerdown', () => this._closeModal())
-    const foot = this.add.text(PAD, BOTTOM - 27, '[ESC] CLOSE · SCROLL: MOUSE WHEEL', {
-      fontFamily: 'monospace', fontSize: '10px', fontStyle: 'bold', color: '#94A3B8',
-    })
+    // The footer is created later, after the scroll content, so its
+    // opaque plate renders over the body's bottom edge (see below).
     this._modalEscHandler = () => this._closeModal()
     this.input.keyboard.on('keydown-ESC', this._modalEscHandler)
-    this.modalNodes.push(bg, card, title, sub, closeX, foot)
+    this.modalNodes.push(bg, card, title, sub, closeX)
 
     // The sections, stacked in one column inside a clipped container.
+    // The clip MUST be a Mask filter: this game runs Phaser 4 in WebGL
+    // (Phaser.AUTO), where GeometryMask is Canvas-only and silently
+    // clips nothing — that is why scrolled text escaped above the panel
+    // and ran under the footer. The filter renders the same white rect
+    // through the scene camera in world space and clips the container
+    // to the panel body in screen space. The geometry mask stays set
+    // as the fallback for the Canvas renderer (AUTO can fall back).
     const content = this.add.container(0, 0)
-    const maskGfx = this.add.graphics()
+    const maskGfx = this.make.graphics()
+    maskGfx.fillStyle(0xffffff, 1)
     maskGfx.fillRect(2, VIEW_TOP, PANEL_W - 4, viewH)
     content.setMask(maskGfx.createGeometryMask())
+    content.enableFilters()
+    if (content.filters) {
+      this._howtoMaskFilter = content.filters.external.addMask(maskGfx, false, this.cameras.main, 'world')
+    }
+    this._howtoMaskGfx = maskGfx
     this._howtoContent = content
     this.modalNodes.push(content)
 
@@ -912,6 +933,16 @@ export default class UIScene extends Phaser.Scene {
     const thumbH = maxScroll > 0 ? Math.max(26, (viewH / contentH) * viewH) : viewH
     const thumb = this.add.rectangle(PANEL_W - 7, VIEW_TOP, 4, thumbH, 0xFACC15, 0.75).setOrigin(0.5, 0)
     this.modalNodes.push(track, thumb)
+
+    // The reserved footer strip, created AFTER the scroll content so
+    // its opaque plate renders over the body's bottom edge: body text
+    // can neither show through the strip nor slide under the footer.
+    const footPlate = this.add.rectangle(PANEL_W / 2, BOTTOM - FOOTER_H / 2, PANEL_W - 4, FOOTER_H, 0x101226, 1)
+    const footRule = this.add.rectangle(PANEL_W / 2, VIEW_BOT, PANEL_W - 4, 1, 0x3b3f66, 0.9)
+    const foot = this.add.text(PAD, BOTTOM - FOOTER_H / 2, '[ESC] CLOSE · SCROLL: MOUSE WHEEL', {
+      fontFamily: 'monospace', fontSize: '10px', fontStyle: 'bold', color: '#94A3B8',
+    }).setOrigin(0, 0.5)
+    this.modalNodes.push(footPlate, footRule, foot)
 
     this._howtoScroll = 0
     const applyScroll = () => {

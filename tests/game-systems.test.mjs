@@ -658,3 +658,21 @@ test('planet expansion: districts and roaming spots are valid', () => {
     assert.ok(t !== TILES.WATER && t !== TILES.WALL, `roaming spot ${tx},${ty} stands on tile ${t}`)
   }
 })
+
+import { HOWTO_SECTIONS } from '../src/systems/HowToGuide.js'
+
+test('HowTo guide: sections are complete and name the real bindings', () => {
+  assert.ok(HOWTO_SECTIONS.length >= 10, 'guide has at least 10 sections')
+  const ids = new Set()
+  for (const sec of HOWTO_SECTIONS) {
+    assert.ok(sec.id && !ids.has(sec.id), `unique section id ${sec.id}`)
+    ids.add(sec.id)
+    assert.ok(typeof sec.title === 'string' && sec.title.length > 0, `${sec.id} has a title`)
+    assert.ok(Array.isArray(sec.lines) && sec.lines.length >= 1, `${sec.id} has lines`)
+    for (const line of sec.lines) assert.ok(line.trim().length > 0, `${sec.id} lines are non-empty`)
+  }
+  const all = HOWTO_SECTIONS.map((s) => `${s.title}\n${s.lines.join('\n')}`).join('\n')
+  for (const token of ['WASD', 'E beside', 'G to cast', 'J to open', 'F to open', 'X to scan', 'K saves', 'M turns', 'T moves', 'B changes', 'V changes', 'Tab', 'Shift', 'H: heal', 'Esc closes']) {
+    assert.ok(all.includes(token), `guide mentions ${token}`)
+  }
+})

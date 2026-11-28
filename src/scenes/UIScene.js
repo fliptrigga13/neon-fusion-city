@@ -11,6 +11,7 @@ import CyberRenderer3D from '../graphics3d/CyberRenderer3D.js'
 import GamepadManager, { GP } from '../systems/GamepadManager.js'
 import creaturesData from '../data/creatures.json' with { type: 'json' }
 import itemsData from '../data/items.json' with { type: 'json' }
+import { HOWTO_SECTIONS } from '../systems/HowToGuide.js'
 
 export default class UIScene extends Phaser.Scene {
   constructor() {
@@ -94,6 +95,10 @@ export default class UIScene extends Phaser.Scene {
     this.mutePill = mkPill(SoundFX.muted ? '[M] Off' : '[M] Sfx', '#fde047', () => {
       const m = SoundFX.toggleMute()
       this.mutePill.setText(m ? '[M] Off' : '[M] Sfx')
+    })
+    mkPill('[?] How to', '#facc15', () => {
+      this.worldScene.modalOpen = true
+      this._openHowTo()
     })
 
     // ── Top-Right Live Radar Minimap (168x126) ──
@@ -761,6 +766,48 @@ export default class UIScene extends Phaser.Scene {
         fontFamily: 'monospace', fontSize: '10px', color: '#94A3B8',
       })
       this.modalNodes.push(cell, spr, nameT, subT)
+    })
+  }
+
+  _openHowTo() {
+    this._destroyModalNodes()
+    this._activeModal = 'howto'
+    const W = GAME_WIDTH
+    const H = GAME_HEIGHT
+
+    const bg = this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.84).setInteractive()
+    const card = this.add.rectangle(W / 2, H / 2, 840, 530, 0x101226, 0.98).setStrokeStyle(2, 0xFACC15, 0.85)
+    const title = this.add.text(W / 2 - 390, H / 2 - 248, 'HOW TO DO THINGS IN NEO-VERIDIA', {
+      fontFamily: 'monospace', fontSize: '16px', fontStyle: 'bold', color: '#FACC15',
+    })
+    const sub = this.add.text(W / 2 - 390, H / 2 - 224, 'No forced tour. Open this whenever you want, close it when you are done.', {
+      fontFamily: 'monospace', fontSize: '11px', color: '#94A3B8',
+    })
+    const closeBtn = this.add.text(W / 2, H / 2 + 236, '[ESC] CLOSE', {
+      fontFamily: 'monospace', fontSize: '13px', backgroundColor: '#1e293b', color: '#ffffff', padding: { x: 14, y: 6 },
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true })
+    closeBtn.on('pointerdown', () => this._closeModal())
+    this._modalEscHandler = () => this._closeModal()
+    this.input.keyboard.on('keydown-ESC', this._modalEscHandler)
+    this.modalNodes.push(bg, card, title, sub, closeBtn)
+
+    const colX = [W / 2 - 390, W / 2 + 14]
+    const colW = 376
+    const half = Math.ceil(HOWTO_SECTIONS.length / 2)
+    const cols = [HOWTO_SECTIONS.slice(0, half), HOWTO_SECTIONS.slice(half)]
+    cols.forEach((sections, ci) => {
+      let y = H / 2 - 196
+      sections.forEach((sec) => {
+        const t = this.add.text(colX[ci], y, sec.title.toUpperCase(), {
+          fontFamily: 'monospace', fontSize: '11.5px', fontStyle: 'bold', color: '#FACC15',
+        })
+        const b = this.add.text(colX[ci], y + 15, sec.lines.join('\n'), {
+          fontFamily: 'monospace', fontSize: '10.5px', color: '#CBD5E1',
+          wordWrap: { width: colW }, lineSpacing: 3,
+        })
+        this.modalNodes.push(t, b)
+        y += 15 + b.height + 9
+      })
     })
   }
 

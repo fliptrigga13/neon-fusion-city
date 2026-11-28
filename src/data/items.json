@@ -1,0 +1,10 @@
+[
+  { "id": 1, "name": "Data Cube",      "type": "capture",   "value": 0.45, "price": 50,   "description": "Standard capture prism. Better odds on weakened targets." },
+  { "id": 2, "name": "Hyper Cube",     "type": "capture",   "value": 0.8,  "price": 150,  "description": "High-voltage capture matrix with 80% base catch rate." },
+  { "id": 3, "name": "Master Core",    "type": "capture",   "value": 99,   "price": 1200, "description": "Quantum lock device. Captures any wild creature without fail." },
+  { "id": 4, "name": "Nano Patch",     "type": "heal",      "value": 40,   "price": 40,   "description": "Restores 40 HP to one creature." },
+  { "id": 5, "name": "Mega Patch",     "type": "heal",      "value": 110,  "price": 110,  "description": "Restores 110 HP to one creature." },
+  { "id": 6, "name": "Full Restore",   "type": "full_heal", "value": 999,  "price": 240,  "description": "Restores 100% HP and clears all status glitches." },
+  { "id": 7, "name": "Surge Cell",     "type": "revive",    "value": 0.6,  "price": 180,  "description": "Reboots a fainted creature at 60% max HP." },
+  { "id": 8, "name": "Overclock Stim", "type": "buff",      "value": 1,    "price": 120,  "description": "Boosts active creature Attack and Speed by +1 stage." }
+]

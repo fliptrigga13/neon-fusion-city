@@ -10,7 +10,7 @@ import { FishingSystem, FISH_SPECIES, FISHING_PIERS } from '../src/systems/Fishi
 import { ActivitySystem, RACE_CHECKPOINTS, FLORA_NODES } from '../src/systems/ActivitySystem.js'
 import { SideMissionSystem, SIDE_MISSIONS } from '../src/systems/SideMissionSystem.js'
 import { BILLBOARD_STRIDE, buildBillboardsGeometry } from '../src/graphics3d/TextureAtlas3D.js'
-import { buildStaticBuildingColliders, resolveEntityCollisions } from '../src/systems/SolidCollision.js'
+import { buildStaticBuildingColliders, resolveEntityCollisions, moveWithCollision } from '../src/systems/SolidCollision.js'
 import { ActionCombatSystem, ARPG_SKILLS, initEnemyCombatStats } from '../src/systems/ActionCombatSystem.js'
 import { GamepadManagerClass, GP } from '../src/systems/GamepadManager.js'
 import { mat4Perspective, mat4Ortho, mat4LookAt, mat4Multiply, projectToScreen, CameraRig3D, CAMERA_MODES } from '../src/graphics3d/Math3D.js'
@@ -719,4 +719,101 @@ test('HowTo guide: mission first, then key-first controls naming real keys', () 
     assert.ok(!line.includes('\n'), 'controls lines are one-liners')
     assert.ok(KEY_TOKENS.some((k) => line.includes(k)), `controls line names a real key: ${line}`)
   }
+})
+
+test('moveWithCollision: axis-separated blocking slides along walls and never ends inside geometry', () => {
+  const map = Array.from({ length: 24 }, () => Array(24).fill(TILES.WALK))
+  map[5][5] = TILES.WALL   // skyscraper tile: pixels x 160..192, y 160..192
+  map[8][8] = TILES.WATER  // harbour water: pixels x 256..288, y 256..288
+  const boxes = buildStaticBuildingColliders(32)
+
+  // Open ground: the full displacement lands untouched
+  const open = moveWithCollision(528, 528, 12, 6, 9, map, boxes, 32)
+  assert.deepEqual([open.x, open.y], [540, 534])
+  assert.equal(open.collided, false)
+
+  // Head-on into the wall tile: X is blocked at the face (160 - 9)
+  const headOn = moveWithCollision(140, 176, 30, 0, 9, map, boxes, 32)
+  assert.equal(headOn.x, 151)
+  assert.equal(headOn.y, 176)
+  assert.equal(headOn.collidedX, true)
+  assert.equal(headOn.collidedY, false)
+
+  // Diagonal into the same wall: X blocks, Y slides the full distance
+  const slide = moveWithCollision(140, 176, 30, 12, 9, map, boxes, 32)
+  assert.equal(slide.x, 151)
+  assert.equal(slide.y, 188)
+  assert.equal(slide.collidedX, true)
+  assert.equal(slide.collidedY, false)
+
+  // Head-on from above: Y blocks at the face, X slides free
+  const fromTop = moveWithCollision(176, 140, 12, 30, 9, map, boxes, 32)
+  assert.equal(fromTop.x, 188)
+  assert.equal(fromTop.y, 151)
+  assert.equal(fromTop.collidedY, true)
+
+  // A building footprint (Medi-Bay #1 at 400,464, half-size 33.6) stops a dash at its face
+  const medi = moveWithCollision(340, 464, 40, 0, 9, map, boxes, 32)
+  assert.ok(Math.abs(medi.x - (400 - 33.6 - 9)) < 0.001, `stopped at the Medi-Bay face, got ${medi.x}`)
+  assert.equal(medi.collidedX, true)
+
+  // Water is solid too
+  const water = moveWithCollision(236, 272, 30, 0, 9, map, boxes, 32)
+  assert.equal(water.x, 256 - 9)
+  assert.equal(water.collidedX, true)
+
+  // Invariant: no resolved position sits inside geometry
+  for (const r of [headOn, slide, fromTop, medi, water]) {
+    assert.equal(resolveEntityCollisions(r.x, r.y, 9, map, boxes, 32).collided, false)
+  }
+})
+
+import { StartGuide, START_GUIDE_STEPS } from '../src/systems/StartGuide.js'
+
+test('StartGuide: one offered step at a time, in order, skippable, inert until begun', () => {
+  // The designer's order: walk to the light, slash the dummy, pick up the cache
+  assert.deepEqual(START_GUIDE_STEPS.map((s) => s.id), ['walk', 'slash', 'pickup'])
+  assert.equal(START_GUIDE_STEPS[0].hint, 'Move: WASD or Arrow Keys')
+  assert.equal(START_GUIDE_STEPS[1].hint, 'Slash: Space or Click')
+
+  const g = new StartGuide()
+  // Inert until begun — this is what keeps Continue (loaded saves) guide-free
+  assert.equal(g.active, false)
+  assert.equal(g.step, null)
+  assert.equal(g.advance('reach'), false)
+  assert.equal(g.skip(), false)
+
+  assert.equal(g.begin(), true)
+  assert.equal(g.begin(), false, 'begin is idempotent')
+  assert.equal(g.active, true)
+  assert.equal(g.step.id, 'walk')
+
+  // Out-of-order events never advance the sequence
+  assert.equal(g.advance('slash'), false)
+  assert.equal(g.advance('pickup'), false)
+  assert.equal(g.step.id, 'walk')
+
+  assert.equal(g.advance('reach'), true)
+  assert.equal(g.step.id, 'slash')
+  assert.equal(g.advance('reach'), false)
+  assert.equal(g.advance('slash'), true)
+  assert.equal(g.step.id, 'pickup')
+  assert.equal(g.advance('pickup'), true)
+  assert.equal(g.active, false)
+  assert.equal(g.finished, true)
+  assert.equal(g.skipped, false)
+  assert.equal(g.advance('reach'), false, 'a finished guide stays finished')
+
+  // Esc / walking away: skip lands from any step
+  const g2 = new StartGuide()
+  g2.begin()
+  assert.equal(g2.skip(), true)
+  assert.equal(g2.skipped, true)
+  assert.equal(g2.active, false)
+
+  const g3 = new StartGuide()
+  g3.begin()
+  g3.advance('reach')
+  assert.equal(g3.skip(), true)
+  assert.equal(g3.skipped, true)
 })

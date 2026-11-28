@@ -307,6 +307,17 @@ export default class UIScene extends Phaser.Scene {
       fontFamily: 'monospace', fontSize: '9.5px', color: '#94A3B8', backgroundColor: '#060918c4', padding: { x: 7, y: 3 },
     }).setOrigin(1, 1)
 
+    // ── Starting guide bar (new game only, driven by 'guide-update') ──
+    // One objective and the controls for it, on screen where the player's
+    // eyes already are. Hidden whenever the guide is not running.
+    this.guideBg = this.add.rectangle(W / 2, H - 100, 560, 46, 0x0e1026, 0.94).setStrokeStyle(1, COLORS.neonGold, 0.85).setVisible(false)
+    this.guideObjectiveText = this.add.text(W / 2, H - 114, '', {
+      fontFamily: 'monospace', fontSize: '13px', fontStyle: 'bold', color: '#FFFFFF',
+    }).setOrigin(0.5, 0).setVisible(false)
+    this.guideHintText = this.add.text(W / 2, H - 95, '', {
+      fontFamily: 'monospace', fontSize: '11.5px', fontStyle: 'bold', color: '#FACC15',
+    }).setOrigin(0.5, 0).setVisible(false)
+
     // Register listeners cleanly
     const ev = this.worldScene.events
     this._handlers = {
@@ -324,6 +335,7 @@ export default class UIScene extends Phaser.Scene {
       scanner: (res) => this._showScannerPulse(res),
       cam: (mode) => this.camPill?.setText(`[V] ${mode}`),
       combat: (snap) => this._updateCombatHud(snap),
+      guide: (payload) => this._updateGuide(payload),
     }
 
     ev.on('zone-change', this._handlers.zone)
@@ -340,6 +352,7 @@ export default class UIScene extends Phaser.Scene {
     ev.on('scanner-pulse', this._handlers.scanner)
     ev.on('cam-change', this._handlers.cam)
     ev.on('combat-update', this._handlers.combat)
+    ev.on('guide-update', this._handlers.guide)
 
     this.events.once('shutdown', () => {
       ev.off('zone-change', this._handlers.zone)
@@ -356,11 +369,25 @@ export default class UIScene extends Phaser.Scene {
       ev.off('scanner-pulse', this._handlers.scanner)
       ev.off('cam-change', this._handlers.cam)
       ev.off('combat-update', this._handlers.combat)
+      ev.off('guide-update', this._handlers.guide)
     })
 
     if (this.worldScene.player?.party?.length) {
       this._updateParty(this.worldScene.player.party)
     }
+    if (this.worldScene.startGuide?.active) {
+      this._updateGuide(this.worldScene.guideSnapshot())
+    }
+  }
+
+  _updateGuide(payload) {
+    const show = Boolean(payload)
+    this.guideBg.setVisible(show)
+    this.guideObjectiveText.setVisible(show)
+    this.guideHintText.setVisible(show)
+    if (!payload) return
+    this.guideObjectiveText.setText(`▶ ${payload.objective}`)
+    this.guideHintText.setText(`${payload.hint}   ·   Esc: skip guide`)
   }
 
   _bakeMinimapTexture() {
@@ -414,6 +441,12 @@ export default class UIScene extends Phaser.Scene {
     } else if (cp) {
       g.fillStyle(0xFB923C, 1)
       g.fillCircle(mmX + cp.x * sx, mmY + cp.y * sy, 3.2)
+    }
+    // Starting guide target (gold)
+    const gt = this.worldScene.guideTargetPos?.()
+    if (gt) {
+      g.fillStyle(0xfacc15, 1)
+      g.fillCircle(mmX + gt.x * sx, mmY + gt.y * sy, 3.2)
     }
     // Roaming wild creatures (teal dots)
     for (const wc of this.worldScene.wildCreatures || []) {

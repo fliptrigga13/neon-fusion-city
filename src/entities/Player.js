@@ -48,7 +48,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.inVehicle) {
       this.body.setVelocity(0, 0)
       this._prevShift = this._shift.isDown
-      return { vx: 0, vy: 0, sprinting: false, dashed: false, stamina: this.stamina }
+      return { vx: 0, vy: 0, dx: 0, dy: 0, sprinting: false, dashed: false, stamina: this.stamina }
     }
 
     const cursors = this._cursors
@@ -110,7 +110,13 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       this.stamina = Math.min(this.maxStamina, this.stamina + 20 * dt)
     }
 
-    this.body.setVelocity(vx * activeSpeed, vy * activeSpeed)
+    // Kinematic movement: WorldScene integrates this frame's displacement
+    // through moveWithCollision (axis-separated, so walls stop the player
+    // and the free axis slides). The arcade body stays parked — it no
+    // longer carries the player, so nothing can push through a wall.
+    this.body.setVelocity(0, 0)
+    const dx = vx * activeSpeed * dt
+    const dy = vy * activeSpeed * dt
 
     if (Math.abs(vx) > Math.abs(vy)) {
       this.setTexture(vx < 0 ? 'player_left' : 'player_right')
@@ -118,7 +124,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       this.setTexture(vy < 0 ? 'player_up' : 'player_down')
     }
 
-    return { vx, vy, sprinting, dashed, stamina: this.stamina }
+    return { vx, vy, dx, dy, sprinting, dashed, stamina: this.stamina }
   }
 
   addCreature(creature) {

@@ -90,6 +90,87 @@ function pushCircleOutOfBox(px, py, radius, cx, cy, hw, hh) {
   return { x: px, y: cy + hh + radius, hit: true }
 }
 
+function circleIntersectsBox(px, py, radius, cx, cy, hw, hh) {
+  const closestX = Math.max(cx - hw, Math.min(px, cx + hw))
+  const closestY = Math.max(cy - hh, Math.min(py, cy + hh))
+  const dx = px - closestX
+  const dy = py - closestY
+  return dx * dx + dy * dy < radius * radius
+}
+
+function collectSolidsNear(x, y, radius, mapData, solidBoxes, tileSize) {
+  const solids = []
+  const H = mapData?.length || 0
+  const W = mapData?.[0]?.length || 0
+  if (H > 0 && W > 0) {
+    const tx0 = Math.max(0, Math.floor((x - radius) / tileSize))
+    const tx1 = Math.min(W - 1, Math.floor((x + radius) / tileSize))
+    const ty0 = Math.max(0, Math.floor((y - radius) / tileSize))
+    const ty1 = Math.min(H - 1, Math.floor((y + radius) / tileSize))
+    const half = tileSize / 2
+    for (let ty = ty0; ty <= ty1; ty++) {
+      const row = mapData[ty]
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const t = row[tx]
+        if (t === TILES.WALL || t === TILES.WATER) {
+          solids.push({ cx: tx * tileSize + half, cy: ty * tileSize + half, hw: half, hh: half })
+        }
+      }
+    }
+  }
+  for (let i = 0; i < (solidBoxes || []).length; i++) {
+    const b = solidBoxes[i]
+    if (Math.abs(x - b.cx) > b.hw + radius + 4 || Math.abs(y - b.cy) > b.hh + radius + 4) continue
+    solids.push(b)
+  }
+  return solids
+}
+
+// Axis-separated movement with collision: move X, clamp at the first fresh
+// contact, then move Y from the resolved X. Because the blocked axis clamps
+// instead of cancelling the whole move, the free axis keeps its full motion —
+// the entity slides along walls instead of sticking to them. Solids are the
+// game's own footprints: WALL / WATER tiles from mapData plus the landmark
+// boxes from buildStaticBuildingColliders. Only solids near the mover are
+// tested, so the cost stays flat regardless of map size.
+export function moveWithCollision(x, y, dx, dy, radius, mapData, solidBoxes = [], tileSize = TILE_SIZE) {
+  let nx = x
+  let ny = y
+  let collidedX = false
+  let collidedY = false
+
+  if (dx !== 0) {
+    nx = x + dx
+    const solids = collectSolidsNear(nx, y, radius, mapData, solidBoxes, tileSize)
+    for (const s of solids) {
+      if (!circleIntersectsBox(nx, y, radius, s.cx, s.cy, s.hw, s.hh)) continue
+      if (circleIntersectsBox(x, y, radius, s.cx, s.cy, s.hw, s.hh)) continue // already touching before this move; safety resolve below owns it
+      if (dx > 0) nx = Math.min(nx, s.cx - s.hw - radius)
+      else nx = Math.max(nx, s.cx + s.hw + radius)
+      collidedX = true
+    }
+  }
+
+  if (dy !== 0) {
+    ny = y + dy
+    const solids = collectSolidsNear(nx, ny, radius, mapData, solidBoxes, tileSize)
+    for (const s of solids) {
+      if (!circleIntersectsBox(nx, ny, radius, s.cx, s.cy, s.hw, s.hh)) continue
+      if (circleIntersectsBox(nx, y, radius, s.cx, s.cy, s.hw, s.hh)) continue
+      if (dy > 0) ny = Math.min(ny, s.cy - s.hh - radius)
+      else ny = Math.max(ny, s.cy + s.hh + radius)
+      collidedY = true
+    }
+  }
+
+  // Safety net: never end a move inside geometry (teleports, corner squeezes).
+  const safe = resolveEntityCollisions(nx, ny, radius, mapData, solidBoxes, tileSize)
+  nx = safe.x
+  ny = safe.y
+
+  return { x: nx, y: ny, collidedX, collidedY, collided: collidedX || collidedY || safe.collided }
+}
+
 export function resolveEntityCollisions(x, y, radius, mapData, solidBoxes = [], tileSize = TILE_SIZE) {
   let cx = x
   let cy = y

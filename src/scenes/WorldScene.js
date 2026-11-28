@@ -17,7 +17,8 @@ import AtmosphereSystem from '../systems/AtmosphereSystem.js'
 import { FishingSystem } from '../systems/FishingSystem.js'
 import { ActivitySystem, RACE_CHECKPOINTS } from '../systems/ActivitySystem.js'
 import { SideMissionSystem, SIDE_MISSIONS } from '../systems/SideMissionSystem.js'
-import { buildStaticBuildingColliders, resolveEntityCollisions } from '../systems/SolidCollision.js'
+import { buildStaticBuildingColliders, resolveEntityCollisions, moveWithCollision } from '../systems/SolidCollision.js'
+import { StartGuide } from '../systems/StartGuide.js'
 import { ActionCombatSystem, ARPG_SKILLS, initEnemyCombatStats } from '../systems/ActionCombatSystem.js'
 import GamepadManager, { GP } from '../systems/GamepadManager.js'
 import creaturesData from '../data/creatures.json' with { type: 'json' }
@@ -169,6 +170,14 @@ export default class WorldScene extends Phaser.Scene {
     this.activitySystem = new ActivitySystem()
     this.sideMissionSystem = new SideMissionSystem()
     this.solidBoxes = buildStaticBuildingColliders(TILE_SIZE)
+    this.startGuide = null
+    this.guideTargets = null
+    this.guideAnchor = null
+    this.guideDummy = null
+    this.guideCacheId = null
+    this.guideMarker2D = null
+    this.guideDummySprite2D = null
+    this._isNewGame = false
     this.combat = new ActionCombatSystem()
     this.bossCombatEntities = []
     this._lastHudStamp = ''
@@ -205,11 +214,12 @@ export default class WorldScene extends Phaser.Scene {
       this.solidObstacles.add(rect)
     }
 
-    // Player setup
+    // Player setup. The player is kinematic: WorldScene integrates the
+    // displacement from Player.update() through moveWithCollision, so no
+    // arcade colliders are registered for the player — arcade separation
+    // would fight the axis-separated wall slide.
     this.player = new Player(this, this.respawnX, this.respawnY)
     if (has3D) this.player.setVisible(false)
-    this.physics.add.collider(this.player, this.worldLayer)
-    this.physics.add.collider(this.player, this.solidObstacles)
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1)
 
     // Initialize save or new starter
@@ -261,6 +271,9 @@ export default class WorldScene extends Phaser.Scene {
     this._createNPCsAndBosses()
     this._createPedestrians()
     this._createWildCreatures()
+
+    // Starting guide: offered to brand-new games only (never on Continue)
+    if (this._isNewGame) this._beginStartGuide()
 
     // Particles
     this.exhaustParticles = this.add.particles(0, 0, 'part_spark', {
@@ -386,11 +399,13 @@ export default class WorldScene extends Phaser.Scene {
     this.time.delayedCall(50, () => {
       this._detectZone()
       this._emitState()
+      this._emitGuideUpdate()
       this.events.emit('party-update', this.player.party)
     })
   }
 
   _initNewStarter() {
+    this._isNewGame = true
     if (this.launchData.isSurpriseFusion) {
       const spA = creaturesData.find(c => c.id === 1)
       const spB = creaturesData.find(c => c.id === 2)
@@ -412,6 +427,143 @@ export default class WorldScene extends Phaser.Scene {
     this.player.addItem(2, 1) // 1 Hyper Cube
     this.player.addItem(4, 3) // 3 Nano Patches
     this.player.addItem(7, 1) // 1 Surge Cell
+  }
+
+  // ── Starting guide (new game only) ─────────────────────────────
+  // One offered step at a time in the spawn plaza: walk to the light,
+  // slash a dummy that cannot fight back, pick up a cache. Esc or
+  // walking away from the plaza ends it at once; while it runs, the
+  // combat invulnerability timer is held so nothing can hurt the player.
+  _beginStartGuide() {
+    this.startGuide = new StartGuide()
+    this.startGuide.begin()
+    this.guideAnchor = { x: this.player.x, y: this.player.y }
+    this.guideTargets = {
+      walk: { x: 15 * TILE_SIZE + 16, y: 11 * TILE_SIZE + 16 },
+      slash: { x: 19 * TILE_SIZE + 16, y: 12 * TILE_SIZE + 16 },
+      pickup: { x: 13 * TILE_SIZE + 16, y: 14 * TILE_SIZE + 16 },
+    }
+    if (!CyberRenderer3D.isReady()) {
+      this.guideMarker2D = this.add.circle(this.guideTargets.walk.x, this.guideTargets.walk.y, 13, 0xfacc15, 0.55)
+        .setStrokeStyle(2, 0xfacc15, 0.95).setDepth(6)
+      this.tweens.add({ targets: this.guideMarker2D, scale: 1.35, alpha: 0.3, duration: 620, yoyo: true, repeat: -1 })
+    }
+    this._emitGuideUpdate()
+  }
+
+  guideTargetPos() {
+    if (!this.startGuide?.active || !this.guideTargets) return null
+    return this.guideTargets[this.startGuide.step.id] || null
+  }
+
+  _guideBeacon() {
+    const t = this.guideTargetPos()
+    return t ? { x: t.x, y: t.y, color: '#facc15' } : null
+  }
+
+  guideSnapshot() {
+    if (!this.startGuide?.active) return null
+    const s = this.startGuide.step
+    return { step: s.id, objective: s.objective, hint: s.hint }
+  }
+
+  _emitGuideUpdate() {
+    this.events.emit('guide-update', this.guideSnapshot())
+  }
+
+  _spawnGuideDummy() {
+    const sp = creaturesData.find((c) => c.id === 1) || creaturesData[0]
+    const c = new Creature(sp, 3)
+    SpriteForge.ensureCreatureTexture(this, c)
+    const t = this.guideTargets.slash
+    const dummy = initEnemyCombatStats({
+      id: 'training_dummy', speciesId: sp.id, name: 'Training Dummy', type: sp.type,
+      level: 3, spriteKey: c.spriteKey, x: t.x, y: t.y, homeX: t.x, homeY: t.y,
+      heading: Math.PI / 2, phase: 0, timer: 999, isAlpha: false,
+    })
+    // Soft target: two or three slashes end it, and it can never fight back —
+    // state 'dummy' is ignored by the wander loop and the combat AI alike.
+    dummy.maxHp = 40
+    dummy.hp = 40
+    dummy.atk = 0
+    dummy.state = 'dummy'
+    dummy.isTrainingDummy = true
+    this.guideDummy = dummy
+    this.wildCreatures.push(dummy)
+    if (!CyberRenderer3D.isReady()) {
+      this.guideDummySprite2D = this.add.image(t.x, t.y, c.spriteKey).setDepth(6)
+    }
+  }
+
+  _dropGuideCache() {
+    const t = this.guideTargets.pickup
+    this.guideCacheId = 'guide_cache'
+    this.combat.lootDrops.push({
+      id: this.guideCacheId, x: t.x, y: t.y, kind: 'cache', itemId: 1, amount: 1, color: '#34d399', age: 0,
+    })
+  }
+
+  _advanceGuide(event) {
+    if (!this.startGuide?.advance(event)) return
+    SoundFX.playSfx('checkpoint')
+    if (this.startGuide.finished) {
+      this._clearGuideEntities()
+      this._toast('Guide complete. Neo-Veridia is yours.', '#34D399')
+    } else if (this.startGuide.step.id === 'slash') {
+      this._spawnGuideDummy()
+      this._toast('Slash the training dummy. It cannot hurt you.', '#FACC15')
+    } else if (this.startGuide.step.id === 'pickup') {
+      this._dropGuideCache()
+      this._toast('Pick up the glowing cache.', '#FACC15')
+    }
+    if (this.guideMarker2D) {
+      const t = this.guideTargetPos()
+      if (t) this.guideMarker2D.setPosition(t.x, t.y)
+    }
+    this._emitGuideUpdate()
+  }
+
+  _endStartGuide(skipped) {
+    if (!this.startGuide?.skip()) return
+    this._clearGuideEntities()
+    if (skipped) this._toast('Guide off. The city is yours.', '#94A3B8')
+    this._emitGuideUpdate()
+  }
+
+  _clearGuideEntities() {
+    if (this.guideDummy) {
+      this.wildCreatures = this.wildCreatures.filter((w) => w !== this.guideDummy)
+      this.guideDummy = null
+    }
+    if (this.guideCacheId) {
+      this.combat.lootDrops = this.combat.lootDrops.filter((l) => l.id !== this.guideCacheId)
+      this.guideCacheId = null
+    }
+    if (this.guideDummySprite2D) { this.guideDummySprite2D.destroy(); this.guideDummySprite2D = null }
+    if (this.guideMarker2D) { this.guideMarker2D.destroy(); this.guideMarker2D = null }
+  }
+
+  _updateStartGuide() {
+    const g = this.startGuide
+    if (!g?.active) return
+    const px = this.player.x
+    const py = this.player.y
+    // Walking away from the plaza ends the guidance at once — an offer, not a cage.
+    if (Math.hypot(px - this.guideAnchor.x, py - this.guideAnchor.y) > 11 * TILE_SIZE) {
+      this._endStartGuide(true)
+      return
+    }
+    const stepId = g.step.id
+    if (stepId === 'walk') {
+      const t = this.guideTargets.walk
+      if (Math.hypot(px - t.x, py - t.y) <= 26) this._advanceGuide('reach')
+    } else if (stepId === 'slash') {
+      if (this.guideDummy && this.guideDummy.alive === false) this._advanceGuide('slash')
+    } else if (stepId === 'pickup') {
+      if (this.guideCacheId && !this.combat.lootDrops.some((l) => l.id === this.guideCacheId)) {
+        this._advanceGuide('pickup')
+      }
+    }
   }
 
   _placeNeonGlows() {
@@ -1514,6 +1666,12 @@ export default class WorldScene extends Phaser.Scene {
       this.saveProgress()
       this._toast('Progress saved!', '#06B6D4')
     }
+    // Guide first: while the starting guide runs, Esc ends the guidance,
+    // not the session (the guide is an offer, never a cage).
+    if (this.startGuide?.active && Phaser.Input.Keyboard.JustDown(this.escKey)) {
+      this._endStartGuide(true)
+      this._escIgnoreUntil = time + 300
+    }
     if (Phaser.Input.Keyboard.JustDown(this.escKey) && time > (this._escIgnoreUntil || 0)) {
       this.saveProgress()
       this.scene.stop('UIScene')
@@ -1599,9 +1757,11 @@ export default class WorldScene extends Phaser.Scene {
     } else {
       const camYaw = CyberRenderer3D.isReady() ? CyberRenderer3D.getCameraYaw() : 0
       const moveState = this.player.update(camYaw, delta / 1000, pad)
-      const pc = resolveEntityCollisions(this.player.x, this.player.y, 9, this.mapData, this.solidBoxes, TILE_SIZE)
-      if (pc.collided) {
-        this.player.setPosition(pc.x, pc.y)
+      // Axis-separated collision: building footprints and solid tiles stop
+      // the player per axis, so diagonal movement slides along walls.
+      if (moveState.dx || moveState.dy) {
+        const pc = moveWithCollision(this.player.x, this.player.y, moveState.dx, moveState.dy, 9, this.mapData, this.solidBoxes, TILE_SIZE)
+        if (pc.x !== this.player.x || pc.y !== this.player.y) this.player.setPosition(pc.x, pc.y)
       }
       if (moveState.dashed) {
         SoundFX.playSfx('dash')
@@ -1679,6 +1839,9 @@ export default class WorldScene extends Phaser.Scene {
 
     const enemies = this._getCombatEnemies()
     this.combat.syncMaxHp(this.player.party[0])
+    // Safe first minute: while the starting guide runs, nothing may hurt
+    // the player — the combat damage checks all honour this timer.
+    if (this.startGuide?.active) this.combat.invulnTimer = Math.max(this.combat.invulnTimer, 0.3)
     const combatEvs = this.combat.update(
       delta / 1000,
       curX,
@@ -1691,6 +1854,7 @@ export default class WorldScene extends Phaser.Scene {
     )
     this._handleArpgCombatResult(combatEvs)
     this.events.emit('combat-update', this.combat.getSnapshot(curX, curY, enemies))
+    this._updateStartGuide()
 
     const activeObjective = this.sideMissionSystem.getActiveObjective()
     const objectiveDistM = activeObjective
@@ -1757,7 +1921,7 @@ export default class WorldScene extends Phaser.Scene {
       leadCreature: lead,
       floraNodes: this.activitySystem.getAvailableFlora(),
       raceCheckpoint: this.activitySystem.getActiveCheckpointWorld(),
-      missionBeacon: this.sideMissionSystem.getActiveObjective(),
+      missionBeacon: this._guideBeacon() || this.sideMissionSystem.getActiveObjective(),
       fishing: this._getFishingSnapshot(),
       combat: {
         slashArcs: this.combat.slashArcs,
@@ -1812,6 +1976,7 @@ export default class WorldScene extends Phaser.Scene {
     }
     if (!best) {
       for (const wc of this.wildCreatures) {
+        if (wc.isTrainingDummy) continue // the guide dummy is slashed, never battled via prompt
         const dWc = Phaser.Math.Distance.Between(this.player.x, this.player.y, wc.x, wc.y)
         if (dWc <= 56 && dWc < bestDist) {
           bestDist = dWc
